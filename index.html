@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <title>AI交易助手</title>
+  <style>
+    *{box-sizing:border-box}
+    body{
+      margin:0;background:#07111f;color:#f5f7fb;
+      font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    }
+    header{
+      position:sticky;top:0;z-index:10;
+      padding:18px 18px 14px;background:rgba(7,17,31,.92);
+      backdrop-filter:blur(18px);border-bottom:1px solid #1d2c43;
+    }
+    h1{font-size:23px;margin:0}
+    .date{font-size:12px;color:#8fa1ba;margin-top:5px}
+    main{padding:16px 16px 100px;max-width:600px;margin:auto}
+    .page{display:none}.page.active{display:block}
+    .card{
+      background:linear-gradient(180deg,#111d30,#0e1828);
+      border:1px solid #20324b;border-radius:18px;
+      padding:16px;margin-bottom:13px;
+      box-shadow:0 12px 30px rgba(0,0,0,.2)
+    }
+    .hero{background:radial-gradient(circle at top right,#1b4c84,#111d30 42%)}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .muted{color:#91a1b8}.small{font-size:12px}
+    .big{font-size:34px;font-weight:900;margin-top:5px}
+    .green{color:#4ade80}.red{color:#fb7185}.yellow{color:#facc15}
+    h3{margin:0 0 12px;font-size:16px}
+    label{display:block;font-size:13px;color:#b9c5d6;margin-bottom:6px}
+    input,textarea,select{
+      width:100%;border:1px solid #2b3d59;border-radius:12px;
+      padding:12px;background:#091525;color:white;font-size:15px;outline:none
+    }
+    textarea{min-height:90px;resize:vertical}
+    .field{margin-bottom:12px}
+    button{
+      border:0;border-radius:12px;padding:12px 14px;
+      font-size:14px;font-weight:700
+    }
+    .primary{width:100%;background:linear-gradient(135deg,#4f8cff,#62d5ff);color:#06111f}
+    .secondary{background:#1b2b44;color:white;border:1px solid #314867}
+    .danger{background:#3b1922;color:#ffb4c1}
+    .item{
+      background:#162238;border:1px solid #253954;border-radius:14px;
+      padding:12px;margin-bottom:10px
+    }
+    .line{height:1px;background:#263750;margin:12px 0}
+    .badge{
+      background:#17365f;color:#9fcaff;padding:7px 10px;
+      border-radius:999px;font-size:12px
+    }
+    .nav{
+      position:fixed;bottom:0;left:50%;transform:translateX(-50%);
+      width:min(600px,100%);display:grid;grid-template-columns:repeat(5,1fr);
+      background:rgba(7,16,29,.96);backdrop-filter:blur(18px);
+      border-top:1px solid #21314a;padding:8px 5px calc(8px + env(safe-area-inset-bottom));
+    }
+    .nav button{background:none;color:#7f91aa;font-size:11px;padding:5px}
+    .nav span{display:block;font-size:20px;margin-bottom:3px}
+    .nav .active{color:#7ab8ff}
+    .empty{text-align:center;color:#8191a8;padding:22px}
+    .toast{
+      position:fixed;bottom:100px;left:50%;transform:translateX(-50%);
+      background:#dff7e8;color:#0b4724;padding:10px 15px;border-radius:999px;
+      font-weight:700;opacity:0;transition:.2s;pointer-events:none
+    }
+    .toast.show{opacity:1}
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>AI交易助手</h1>
+  <div class="date" id="date"></div>
+</header>
+
+<main>
+  <section id="home" class="page active">
+    <div class="card hero">
+      <div class="row">
+        <div>
+          <div class="muted small">今日市场状态</div>
+          <div class="big">震荡偏强</div>
+        </div>
+        <div class="big green">72</div>
+      </div>
+      <div class="line"></div>
+      <div class="row">
+        <span class="badge">趋势：中性偏多</span>
+        <span class="badge">建议仓位 ≤ 50%</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="muted small">观察标的</div>
+        <div class="big" id="watchCount">0</div>
+      </div>
+      <div class="card">
+        <div class="muted small">交易计划</div>
+        <div class="big" id="planCount">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>今日任务</h3>
+      <div id="tasks"></div>
+    </div>
+
+    <div class="card">
+      <h3>风控概览</h3>
+      <div class="row"><span class="muted">单笔风险</span><b id="riskView">1%</b></div>
+      <div class="line"></div>
+      <div class="row"><span class="muted">最大总仓位</span><b id="positionView">50%</b></div>
+      <div class="line"></div>
+      <div class="row"><span class="muted">当日最大亏损</span><b id="lossView">2%</b></div>
+    </div>
+  </section>
+
+  <section id="watch" class="page">
+    <div class="card">
+      <h3>添加观察标的</h3>
+      <div class="field">
+        <label>标的名称或代码</label>
+        <input id="watchName" placeholder="例如：贵州茅台 600519">
+      </div>
+      <div class="field">
+        <label>关注理由</label>
+        <input id="watchReason" placeholder="例如：等待突破前高">
+      </div>
+      <button class="primary" onclick="addWatch()">加入观察池</button>
+    </div>
+    <div class="card">
+      <h3>我的观察池</h3>
+      <div id="watchList"></div>
+    </div>
+  </section>
+
+  <section id="analysis" class="page">
+    <div class="card">
+      <h3>AI结构化分析</h3>
+      <div class="field"><label>标的</label><input id="aName"></div>
+      <div class="field">
+        <label>趋势</label>
+        <select id="aTrend">
+          <option>上升趋势</option>
+          <option>震荡</option>
+          <option>下降趋势</option>
+          <option>高波动</option>
+        </select>
+      </div>
+      <div class="field"><label>基本面摘要</label><textarea id="aFund"></textarea></div>
+      <div class="field"><label>新闻或事件</label><textarea id="aNews"></textarea></div>
+      <div class="field"><label>主要风险</label><textarea id="aRisk"></textarea></div>
+      <button class="primary" onclick="analyse()">生成分析</button>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none">
+      <h3>分析结果</h3>
+      <div id="result"></div>
+    </div>
+  </section>
+
+  <section id="plan" class="page">
+    <div class="card">
+      <h3>新建交易计划</h3>
+      <div class="field"><label>标的</label><input id="pName"></div>
+      <div class="grid">
+        <div class="field"><label>入场价</label><input id="entry" type="number"></div>
+        <div class="field"><label>止损价</label><input id="stop" type="number"></div>
+      </div>
+      <div class="grid">
+        <div class="field"><label>止盈价</label><input id="target" type="number"></div>
+        <div class="field"><label>仓位 %</label><input id="position" type="number" value="10"></div>
+      </div>
+      <div class="field"><label>交易逻辑</label><textarea id="logic"></textarea></div>
+      <button class="primary" onclick="addPlan()">保存计划</button>
+    </div>
+    <div class="card">
+      <h3>交易计划</h3>
+      <div id="planList"></div>
+    </div>
+  </section>
+
+  <section id="review" class="page">
+    <div class="card">
+      <h3>盘后复盘</h3>
+      <div class="grid">
+        <div class="field"><label>今日盈亏</label><input id="pnl" type="number"></div>
+        <div class="field"><label>交易次数</label><input id="trades" type="number" value="0"></div>
+      </div>
+      <div class="field"><label>做得好的地方</label><textarea id="good"></textarea></div>
+      <div class="field"><label>主要错误</label><textarea id="bad"></textarea></div>
+      <div class="field"><label>明日改进</label><textarea id="improve"></textarea></div>
+      <button class="primary" onclick="saveReview()">保存复盘</button>
+    </div>
+
+    <div class="card">
+      <h3>风险参数</h3>
+      <div class="field"><label>账户总资金</label><input id="capital" type="number" value="100000"></div>
+      <div class="grid">
+        <div class="field"><label>单笔风险 %</label><input id="riskPct" type="number" value="1" step=".1"></div>
+        <div class="field"><label>最大仓位 %</label><input id="maxPosition" type="number" value="50"></div>
+      </div>
+      <div class="field"><label>当日最大亏损 %</label><input id="dailyLoss" type="number" value="2" step=".1"></div>
+      <button class="primary" onclick="saveSettings()">保存风控参数</button>
+      <div class="line"></div>
+      <div class="row">
+        <span class="muted">单笔最大可承受亏损</span>
+        <b id="riskAmount">¥1,000</b>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>历史复盘</h3>
+      <div id="reviewList"></div>
+    </div>
+  </section>
+</main>
+
+<div class="nav">
+  <button class="active" onclick="go('home',this)"><span>⌂</span>首页</button>
+  <button onclick="go('watch',this)"><span>☆</span>自选</button>
+  <button onclick="go('analysis',this)"><span>✦</span>分析</button>
+  <button onclick="go('plan',this)"><span>▤</span>计划</button>
+  <button onclick="go('review',this)"><span>✓</span>复盘</button>
+</div>
+
+<div class="toast" id="toast">已保存</div>
+
+<script>
+const get=(k,d)=>JSON.parse(localStorage.getItem(k)||JSON.stringify(d))
+const set=(k,v)=>localStorage.setItem(k,JSON.stringify(v))
+
+let watch=get("watch",[])
+let plans=get("plans",[])
+let reviews=get("reviews",[])
+let settings=get("settings",{capital:100000,riskPct:1,maxPosition:50,dailyLoss:2})
+let tasks=get("tasks",[
+  {t:"查看隔夜市场和重大新闻",d:false},
+  {t:"更新今日观察池",d:false},
+  {t:"检查持仓和风险限额",d:false},
+  {t:"收盘后完成交易复盘",d:false}
+])
+
+document.getElementById("date").innerText=
+new Date().toLocaleDateString("zh-CN",{year:"numeric",month:"long",day:"numeric",weekday:"long"})
+
+function go(id,b){
+  document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"))
+  document.getElementById(id).classList.add("active")
+  document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"))
+  b.classList.add("active")
+  scrollTo(0,0)
+}
+
+function tip(t){
+  let x=document.getElementById("toast")
+  x.innerText=t;x.classList.add("show")
+  setTimeout(()=>x.classList.remove("show"),1400)
+}
+
+function esc(s){
+  return String(s||"").replace(/[&<>"']/g,m=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[m]))
+}
+
+function renderTasks(){
+  document.getElementById("tasks").innerHTML=tasks.map((x,i)=>`
+  <div class="item row">
+    <div>
+      <b>${esc(x.t)}</b>
+      <div class="small ${x.d?"green":"muted"}">${x.d?"已完成":"待完成"}</div>
+    </div>
+    <button class="secondary" onclick="toggleTask(${i})">${x.d?"撤销":"完成"}</button>
+  </div>`).join("")
+}
+
+function toggleTask(i){
+  tasks[i].d=!tasks[i].d
+  set("tasks",tasks);renderTasks()
+}
+
+function addWatch(){
+  let n=watchName.value.trim()
+  if(!n)return tip("请输入标的")
+  watch.unshift({n,r:watchReason.value.trim(),date:new Date().toLocaleDateString()})
+  set("watch",watch)
+  watchName.value="";watchReason.value=""
+  renderWatch();summary();tip("已加入观察池")
+}
+
+function removeWatch(i){
+  watch.splice(i,1);set("watch",watch);renderWatch();summary()
+}
+
+function renderWatch(){
+  watchList.innerHTML=watch.length?watch.map((x,i)=>`
+  <div class="item">
+    <div class="row">
+      <b>${esc(x.n)}</b>
+      <button class="danger" onclick="removeWatch(${i})">删除</button>
+    </div>
+    <div class="small muted" style="margin-top:8px">
+      ${esc(x.r||"暂无备注")} · ${x.date}
+    </div>
+  </div>`).join(""):`<div class="empty">还没有观察标的</div>`
+}
+
+function analyse(){
+  let n=aName.value.trim()
+  if(!n)return tip("请输入标的")
+  let score={上升趋势:78,震荡:64,下降趋势:42,高波动:54}[aTrend.value]
+  if(aFund.value.length>25)score+=4
+  if(aNews.value.length>25)score+=3
+  if(aRisk.value.length>35)score-=4
+  score=Math.min(90,Math.max(20,score))
+  let level=score>=75?"偏多观察":score>=60?"中性观察":score>=45?"谨慎观察":"暂时回避"
+  result.innerHTML=`
+    <div class="row">
+      <div><div class="small muted">综合评分</div><div class="big">${score}</div></div>
+      <span class="badge">${level}</span>
+    </div>
+    <div class="line"></div>
+    <p><b>标的：</b>${esc(n)}</p>
+    <p><b>趋势：</b>${esc(aTrend.value)}</p>
+    <p><b>基本面：</b>${esc(aFund.value||"暂无")}</p>
+    <p><b>新闻事件：</b>${esc(aNews.value||"暂无")}</p>
+    <p><b>主要风险：</b>${esc(aRisk.value||"需要继续核查")}</p>
+    <p class="yellow">本结果仅用于整理信息，不构成投资建议。</p>`
+  resultCard.style.display="block"
+  tip("分析已生成")
+}
+
+function addPlan(){
+  let n=pName.value.trim(),e=+entry.value,s=+stop.value,t=+target.value
+  if(!n||!e||!s)return tip("请填写标的、入场价和止损价")
+  let rr=t?Math.abs((t-e)/(e-s)).toFixed(2):"-"
+  plans.unshift({
+    n,e,s,t,pos:+position.value||0,l:logic.value.trim(),
+    rr,date:new Date().toLocaleDateString()
+  })
+  set("plans",plans);renderPlans();summary();tip("计划已保存")
+}
+
+function removePlan(i){
+  plans.splice(i,1);set("plans",plans);renderPlans();summary()
+}
+
+function renderPlans(){
+  planList.innerHTML=plans.length?plans.map((x,i)=>`
+  <div class="item">
+    <div class="row">
+      <b>${esc(x.n)}</b>
+      <button class="danger" onclick="removePlan(${i})">删除</button>
+    </div>
+    <div class="line"></div>
+    <div class="grid small">
+      <div>入场：${x.e}</div><div>止损：${x.s}</div>
+      <div>止盈：${x.t||"-"}</div><div>仓位：${x.pos}%</div>
+    </div>
+    <div class="small muted" style="margin-top:10px">
+      风险收益比 ${x.rr} · ${esc(x.l||"暂无逻辑备注")}
+    </div>
+  </div>`).join(""):`<div class="empty">还没有交易计划</div>`
+}
+
+function saveReview(){
+  reviews.unshift({
+    pnl:+pnl.value||0,trades:+trades.value||0,
+    good:good.value.trim(),bad:bad.value.trim(),
+    improve:improve.value.trim(),date:new Date().toLocaleString()
+  })
+  set("reviews",reviews);renderReviews();tip("复盘已保存")
+}
+
+function renderReviews(){
+  reviewList.innerHTML=reviews.length?reviews.map(x=>`
+  <div class="item">
+    <div class="row">
+      <b>${x.date}</b>
+      <b class="${x.pnl>=0?"green":"red"}">${x.pnl>=0?"+":""}${x.pnl}</b>
+    </div>
+    <div class="small muted">交易 ${x.trades} 次</div>
+    <div class="line"></div>
+    <div class="small"><b>做得好：</b>${esc(x.good||"—")}</div>
+    <div class="small" style="margin-top:6px"><b>错误：</b>${esc(x.bad||"—")}</div>
+    <div class="small" style="margin-top:6px"><b>改进：</b>${esc(x.improve||"—")}</div>
+  </div>`).join(""):`<div class="empty">还没有复盘记录</div>`
+}
+
+function saveSettings(){
+  settings={
+    capital:+capital.value||0,
+    riskPct:+riskPct.value||0,
+    maxPosition:+maxPosition.value||0,
+    dailyLoss:+dailyLoss.value||0
+  }
+  set("settings",settings);renderSettings();summary();tip("风控参数已保存")
+}
+
+function renderSettings(){
+  capital.value=settings.capital
+  riskPct.value=settings.riskPct
+  maxPosition.value=settings.maxPosition
+  dailyLoss.value=settings.dailyLoss
+  riskAmount.innerText="¥"+(settings.capital*settings.riskPct/100).toLocaleString()
+}
+
+function summary(){
+  watchCount.innerText=watch.length
+  planCount.innerText=plans.length
+  riskView.innerText=settings.riskPct+"%"
+  positionView.innerText=settings.maxPosition+"%"
+  lossView.innerText=settings.dailyLoss+"%"
+}
+
+renderTasks()
+renderWatch()
+renderPlans()
+renderReviews()
+renderSettings()
+summary()
+</script>
+</body>
+</html>
